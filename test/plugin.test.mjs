@@ -15,43 +15,54 @@ async function* streamText(text) {
   yield { type: 'finish', reason: { kind: 'stop' } };
 }
 
-function createHarness({ preset = 'sandbox-auto', policy = 'ask', reply = ALLOW_LOW, config = {} } = {}) {
+function createHarness({ preset = 'sandbox-auto', policy = 'ask', reply = ALLOW_LOW, config = {}, toolCalls = 1, withUserMessage = false } = {}) {
   const listeners = new Map();
   const calls = { llm: 0, options: null };
   const session = {
     id: 'session-1',
     header: { origin: 'main' },
-    surface: { nodes: [1] },
+    surface: { nodes: [] },
     snapshotEvents() {
       const events = [];
-      events[0] = { type: 'step/start', seq: 0, data: { turn: 1, step: 1 } };
-      events[1] = {
-        type: 'assistant/message',
-        seq: 1,
-        data: {
-          turn: 1,
-          step: 1,
-          message: {
-            content: [{
-              type: 'tool-call',
-              id: 'call-1',
-              name: 'bash',
-              arguments: JSON.stringify({ command: 'echo hi' }),
-            }],
+      let seq = 0;
+      events[seq++] = { type: 'step/start', seq: 0, data: { turn: 1, step: 1 } };
+      const nodes = [];
+      if (withUserMessage) {
+        const userSeq = seq++;
+        events[userSeq] = {
+          type: 'user/message',
+          seq: userSeq,
+          data: {
+            source: { kind: 'user' },
+            content: [{ type: 'text', text: 'Run the requested commands.' }],
           },
-        },
-      };
-      events[2] = {
-        type: 'tool/call',
-        seq: 2,
-        data: {
-          turn: 1,
-          step: 1,
-          callId: 'call-1',
-          name: 'bash',
-          arguments: JSON.stringify({ command: 'echo hi' }),
-        },
-      };
+        };
+        nodes.push(userSeq);
+      }
+      for (let index = 1; index <= toolCalls; index += 1) {
+        const command = index === 1 ? 'echo hi' : `echo hi ${index}`;
+        const args = JSON.stringify({ command });
+        const assistantSeq = seq++;
+        events[assistantSeq] = {
+          type: 'assistant/message',
+          seq: assistantSeq,
+          data: {
+            turn: 1,
+            step: 1,
+            message: {
+              content: [{ type: 'tool-call', id: `call-${index}`, name: 'bash', arguments: args }],
+            },
+          },
+        };
+        nodes.push(assistantSeq);
+        const callSeq = seq++;
+        events[callSeq] = {
+          type: 'tool/call',
+          seq: callSeq,
+          data: { turn: 1, step: 1, callId: `call-${index}`, name: 'bash', arguments: args },
+        };
+      }
+      session.surface.nodes = nodes;
       return events;
     },
     requestHeader() {
@@ -95,12 +106,12 @@ function createHarness({ preset = 'sandbox-auto', policy = 'ask', reply = ALLOW_
   return { ctx, listeners, calls, session };
 }
 
-function makeExec(session, callId = 'call-1') {
+function makeExec(session, callId = 'call-1', command = 'echo hi') {
   return {
     agent: { session },
     parent: undefined,
     name: 'bash',
-    arguments: { command: 'echo hi' },
+    arguments: { command },
     callId,
     rootCallId: callId,
     signal: new AbortController().signal,
@@ -157,6 +168,29 @@ test('reviewCacheKey=session reuses the main session cache key', async () => {
   const listener = h.listeners.get('tools/pre-execute')[0];
   await listener(makeExec(h.session), async () => ({ kind: 'allow' }));
   assert.equal(h.calls.options.sessionId, 'session-1');
+});
+
+test('review history trimming keeps user instructions and the pending call', async () => {
+  const h = createHarness({ toolCalls: 8, withUserMessage: true, config: { maxReviewHistoryItems: 4 } });
+  const listener = h.listeners.get('tools/pre-execute')[0];
+  const result = await listener(makeExec(h.session, 'call-8', 'echo hi 8'), async () => ({ kind: 'allow' }));
+  assert.deepEqual(result, { kind: 'allow' });
+  const text = JSON.stringify(h.calls.options.messages);
+  assert.match(text, /Run the requested commands\./);
+  assert.match(text, /echo hi 8/);
+  assert.match(text, /echo hi 6/);
+  assert.doesNotMatch(text, /echo hi 2/);
+  assert.match(text, /tool-schema/);
+});
+
+test('maxReviewHistoryItems=0 disables review history trimming', async () => {
+  const h = createHarness({ toolCalls: 8, config: { maxReviewHistoryItems: 0, maxReviewHistoryChars: 0 } });
+  const listener = h.listeners.get('tools/pre-execute')[0];
+  await listener(makeExec(h.session, 'call-8', 'echo hi 8'), async () => ({ kind: 'allow' }));
+  const text = JSON.stringify(h.calls.options.messages);
+  assert.match(text, /echo hi/);
+  assert.match(text, /echo hi 8/);
+  assert.match(text, /echo hi 2/);
 });
 
 test('reviewer-allowed call auto-grants its sandbox escalation once', async () => {

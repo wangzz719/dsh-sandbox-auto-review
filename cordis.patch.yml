@@ -7,3 +7,5 @@
         reviewProvider: ''
         reviewModel: ''
         reviewCacheKey: separate
+        maxReviewHistoryItems: 80
+        maxReviewHistoryChars: 32000

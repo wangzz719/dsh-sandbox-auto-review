@@ -25,5 +25,10 @@ Behavior:
   `prompt_cache_key`) isolate reviewer cache entries from the main conversation.
   Set `reviewCacheKey: session` to reuse the main session key, and customize the
   suffix with `reviewCacheKeySuffix` (default `:auto-review`).
+- `maxReviewHistoryItems` (default 80) and `maxReviewHistoryChars` (default
+  32000) cap the reviewer history's tool-call/tool-schema entries from the
+  newest backwards. User messages are always kept to preserve instructions and
+  restrictions, and the pending call plus its tool schema are always kept. Set
+  either limit to `0` to disable that cap.
 - On unload, sessions in the configured preset are migrated to
   `fallbackPreset` (default `workspace-write`) instead of losing the sandbox.
