@@ -1,0 +1,27 @@
+{
+  "name": "@local/dsh-sandbox-auto-review",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sandbox-preserving Auto review gate for DSH permission presets.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24",
+    "dsh": "^0.3.0-rc.2"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "host-runtime.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

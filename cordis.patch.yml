@@ -1,0 +1,8 @@
+- insert:
+    - id: sandbox-auto-review
+      name: '@local/dsh-sandbox-auto-review'
+      config:
+        preset: sandbox-auto
+        fallbackPreset: workspace-write
+        reviewProvider: ''
+        reviewModel: ''
