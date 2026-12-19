@@ -6,3 +6,4 @@
         fallbackPreset: workspace-write
         reviewProvider: ''
         reviewModel: ''
+        reviewCacheKey: separate

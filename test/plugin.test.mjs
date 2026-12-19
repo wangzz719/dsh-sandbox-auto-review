@@ -145,6 +145,20 @@ test('partial review route override falls back to the session route', async () =
   assert.equal(h.calls.options.model, 'mock');
 });
 
+test('review requests use a separate cache key by default', async () => {
+  const h = createHarness();
+  const listener = h.listeners.get('tools/pre-execute')[0];
+  await listener(makeExec(h.session), async () => ({ kind: 'allow' }));
+  assert.equal(h.calls.options.sessionId, 'session-1:auto-review');
+});
+
+test('reviewCacheKey=session reuses the main session cache key', async () => {
+  const h = createHarness({ config: { reviewCacheKey: 'session' } });
+  const listener = h.listeners.get('tools/pre-execute')[0];
+  await listener(makeExec(h.session), async () => ({ kind: 'allow' }));
+  assert.equal(h.calls.options.sessionId, 'session-1');
+});
+
 test('reviewer-allowed call auto-grants its sandbox escalation once', async () => {
   const h = createHarness();
   const pre = h.listeners.get('tools/pre-execute')[0];

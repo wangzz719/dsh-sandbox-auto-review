@@ -19,5 +19,11 @@ Behavior:
   separate provider/model instead of the session's current model; both must be
   set to take effect. This can avoid reviewer requests competing with the main
   conversation's prompt cache and let you use a cheaper/faster review model.
+- `reviewCacheKey` defaults to `separate`, which sends reviewer requests with
+  the derived session id `<sessionId>:auto-review` so providers keyed by
+  session (for example TraeX `conversation_id`/sticky routing and pi-ai
+  `prompt_cache_key`) isolate reviewer cache entries from the main conversation.
+  Set `reviewCacheKey: session` to reuse the main session key, and customize the
+  suffix with `reviewCacheKeySuffix` (default `:auto-review`).
 - On unload, sessions in the configured preset are migrated to
   `fallbackPreset` (default `workspace-write`) instead of losing the sandbox.
