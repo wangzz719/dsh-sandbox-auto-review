@@ -15,6 +15,7 @@
   },
   "files": [
     "lib/index.js",
+    "lib/review-usage.js",
     "host-runtime.js",
     "cordis.patch.yml",
     "README.md"
